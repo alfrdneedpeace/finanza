@@ -1,0 +1,46 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Membuat folder android/ tanpa mengubah kode Anda
+      - name: Buat folder android
+        run: |
+          mkdir /tmp/keep
+          cp -r lib test pubspec.yaml /tmp/keep/
+          flutter create --org com.finanza --project-name finanza --platforms android .
+          rm -rf lib test pubspec.yaml
+          cp -r /tmp/keep/lib /tmp/keep/test /tmp/keep/pubspec.yaml .
+
+      - name: Pasang ikon, nama aplikasi, dan minimum Android 8.0
+        run: |
+          cp -r android_res/. android/app/src/main/res/
+          sed -i 's/android:label="[^"]*"/android:label="Finanza"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/flutter\.minSdkVersion/26/' android/app/build.gradle*
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: finanza-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
