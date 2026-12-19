@@ -16,16 +16,26 @@ class FakeService extends TransactionService {
     this.monthTotals = const (income: 0, expense: 0),
     this.cats = const [],
     this.recentTx = const [],
+    this.countValue = 0,
+    this.rangeTx = const [],
   }) : super(NoDb());
 
   final int balanceValue;
   final Totals monthTotals;
   final List<CatTotal> cats;
   final List<Tx> recentTx;
+  final int countValue;
+  final List<Tx> rangeTx;
   final List<DateRange> ranges = [];
 
   @override
   Future<int> balance() async => balanceValue;
+
+  @override
+  Future<List<Tx>> inRange(DateRange r) async => rangeTx;
+
+  @override
+  Future<int> count(DateRange r) async => countValue;
 
   @override
   Future<Totals> totals(DateRange r) async => monthTotals;

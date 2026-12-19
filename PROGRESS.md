@@ -13,4 +13,11 @@
   - Tes baru: period_format_test, dashboard_queries_test, home_screen_test; widget_test disesuaikan (service palsu tanpa SQLite).
   - Asumsi: kategori terbesar = bulan ini; selisih bulanan boleh negatif; persentase dibulatkan.
   - Belum: database gagal dibuka belum ditangani (Tahap 12).
+- Tahap 3.1 (Statistik Pengeluaran): kode selesai, HASIL ACTIONS MENUNGGU.
+  - Beranda: tombol "Lihat Selengkapnya" di bawah donut/rincian kategori -> lib/screens/spending_stats_screen.dart.
+  - Halaman statistik: donut besar (90% lebar, 200-360), total di tengah, pilihan periode, rincian kategori, ringkasan (pemasukan, pengeluaran, selisih, jumlah transaksi), tombol kembali (AppBar).
+  - Widget bersama: widgets/period_selector, category_row, sum_card (Beranda memakai ulang; tampilan tidak berubah). DonutChart punya parameter size (default 200).
+  - Service: tambah count() (read-only). Database, skema, aturan saldo tidak diubah.
+  - Tes: test/spending_stats_test.dart, count di dashboard_queries_test.
+  - Ringkasan Transaksi = angka (pemasukan, pengeluaran, selisih, jumlah) + riwayat LENGKAP periode terpilih (terbaru dulu, tanggal sama -> baru ditambah dulu), daftar dimuat lazy. Service: tambah inRange() (read-only).
 - Berikutnya: Tahap 4 (Form Transaksi), setelah disetujui.

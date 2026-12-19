@@ -65,6 +65,29 @@ void main() {
     expect(await svc.expenseByCategory(december), isEmpty);
   });
 
+  test('inRange: hanya dalam rentang, terbaru dulu, tanggal sama -> baru ditambah dulu',
+      () async {
+    final inc = await add(TxType.income, 100000, 'Gaji', '2026-12-01');
+    final a = await add(TxType.expense, 1000, 'Hiburan', '2026-12-10');
+    final b = await add(TxType.expense, 2000, 'Hiburan', '2026-12-10');
+    final last = await add(TxType.expense, 3000, 'Hiburan', '2026-12-31');
+    await add(TxType.expense, 4000, 'Hiburan', '2026-11-30');
+    await add(TxType.expense, 5000, 'Hiburan', '2027-01-01');
+    final r = await svc.inRange(december);
+    expect(r.map((t) => t.id).toList(), [last, b, a, inc]);
+    expect(await svc.inRange(DateRange(DateTime(2030), DateTime(2030, 12, 31))),
+        isEmpty);
+  });
+
+  test('count: semua jenis transaksi dalam rentang', () async {
+    expect(await svc.count(december), 0);
+    await add(TxType.income, 100000, 'Gaji', '2026-12-01');
+    await add(TxType.expense, 1000, 'Hiburan', '2026-12-31');
+    await add(TxType.expense, 1000, 'Hiburan', '2027-01-01');
+    await add(TxType.income, 1000, 'Gaji', '2026-11-30');
+    expect(await svc.count(december), 2);
+  });
+
   test('listener dipanggil saat tambah/ubah/hapus, tidak saat ditolak',
       () async {
     var n = 0;

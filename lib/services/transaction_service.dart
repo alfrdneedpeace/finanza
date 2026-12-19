@@ -106,6 +106,24 @@ class TransactionService extends ChangeNotifier {
     return (income: income, expense: expense);
   }
 
+  /// Semua transaksi dalam rentang tanggal: terbaru dulu, tanggal sama ->
+  /// yang paling baru ditambahkan dulu.
+  Future<List<Tx>> inRange(DateRange r) async {
+    final rows = await _db.query('transactions',
+        where: 'date BETWEEN ? AND ?',
+        whereArgs: [dateKey(r.from), dateKey(r.to)],
+        orderBy: 'date DESC, id DESC');
+    return rows.map(Tx.fromMap).toList();
+  }
+
+  /// Jumlah transaksi (pemasukan + pengeluaran) dalam rentang tanggal.
+  Future<int> count(DateRange r) async {
+    final rows = await _db.rawQuery(
+        'SELECT COUNT(*) AS c FROM transactions WHERE date BETWEEN ? AND ?',
+        [dateKey(r.from), dateKey(r.to)]);
+    return (rows.first['c'] as num).toInt();
+  }
+
   /// Pengeluaran per kategori dalam rentang tanggal, terbesar dulu.
   Future<List<CatTotal>> expenseByCategory(DateRange r) async {
     final rows = await _db.rawQuery(
