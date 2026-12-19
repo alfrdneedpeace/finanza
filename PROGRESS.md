@@ -1,5 +1,11 @@
 # Finanza — Progres
-- Tahap 1 (Setup): kode Dart selesai, BELUM dikompilasi/diuji (Flutter tidak ada di lingkungan ini).
-- Folder android/ belum ada: dibuat oleh `flutter create` saat build. android_res/ = ikon adaptif untuk ditimpa ke android/app/src/main/res/.
-- Font Inter: yes
-- Berikutnya: Tahap 2 (Database).
+- Tahap 1 (Setup): selesai. Build Actions jalan, APK terpasang di HP.
+- Tahap 2 (Database): kode selesai, BELUM dijalankan (analyze/test/build menunggu GitHub Actions).
+  - lib/models/transaction.dart: model Tx, nominal int Rupiah.
+  - lib/database/app_database.dart: buka SQLite, tabel transactions.
+  - lib/services/transaction_service.dart: CRUD + saldo + tolak saldo negatif (add/update/delete), semua dalam transaksi DB.
+  - test/transaction_service_test.dart: 15 tes (sqflite_common_ffi).
+  - Database belum disambungkan ke UI/main.dart (Tahap 3).
+- Asumsi: hapus pemasukan yang bikin saldo negatif ditolak. Konfirmasi.
+- Belum: kunci tanda tangan tetap (update APK tanpa hapus aplikasi lama).
+- Berikutnya: Tahap 3 (Dashboard), setelah disetujui.
