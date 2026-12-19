@@ -5,9 +5,13 @@ import '../services/format.dart';
 import '../services/period.dart';
 import '../services/transaction_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/category_row.dart';
 import '../widgets/donut_chart.dart';
+import '../widgets/period_selector.dart';
 import '../widgets/soft_card.dart';
+import '../widgets/sum_card.dart';
 import '../widgets/tx_tile.dart';
+import 'spending_stats_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.service, required this.onSeeAll});
@@ -61,6 +65,11 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _data = _Data(now, balance, totals, monthCats, cats, recent));
   }
 
+  void _openStats() => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => SpendingStatsScreen(
+            service: widget.service, initialPeriod: _period),
+      ));
+
   void _soon() => ScaffoldMessenger.of(context)
       .showSnackBar(const SnackBar(content: Text('Segera hadir')));
 
@@ -87,11 +96,21 @@ class _HomeScreenState extends State<HomeScreen> {
           _title('Ringkasan Bulan Ini'),
           Row(
             children: [
-              _sumCard('Pemasukan', d.month.income, AppTheme.income,
-                  Icons.south_west),
+              Expanded(
+                child: SumCard(
+                    label: 'Pemasukan',
+                    amount: d.month.income,
+                    color: AppTheme.income,
+                    icon: Icons.south_west),
+              ),
               const SizedBox(width: 12),
-              _sumCard('Pengeluaran', d.month.expense, AppTheme.expense,
-                  Icons.north_east),
+              Expanded(
+                child: SumCard(
+                    label: 'Pengeluaran',
+                    amount: d.month.expense,
+                    color: AppTheme.expense,
+                    icon: Icons.north_east),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -113,26 +132,33 @@ class _HomeScreenState extends State<HomeScreen> {
           SoftCard(
             child: Column(
               children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<Period>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: Period.today, label: Text('Hari Ini')),
-                      ButtonSegment(value: Period.week, label: Text('Minggu Ini')),
-                      ButtonSegment(value: Period.month, label: Text('Bulan Ini')),
-                    ],
-                    selected: {_period},
-                    onSelectionChanged: (s) {
-                      setState(() => _period = s.first);
-                      _load();
-                    },
-                  ),
+                PeriodSelector(
+                  value: _period,
+                  onChanged: (p) {
+                    setState(() => _period = p);
+                    _load();
+                  },
                 ),
                 const SizedBox(height: 16),
                 DonutChart(data: d.cats, total: total),
                 const SizedBox(height: 12),
-                for (final c in d.cats) _catRow(c, total),
+                for (final c in d.cats) CategoryRow(data: c, total: total),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    key: const Key('btn-stats'),
+                    onPressed: _openStats,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.emerald,
+                      side: BorderSide(color: AppTheme.emerald.withAlpha(120)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                    child: const Text('Lihat Selengkapnya'),
+                  ),
+                ),
               ],
             ),
           ),
@@ -208,35 +234,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
 
-  Widget _sumCard(String label, int amount, Color color, IconData icon) =>
-      Expanded(
-        child: SoftCard(
-          color: color.withAlpha(31),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, color: color, size: 18),
-                  const SizedBox(width: 6),
-                  Text(label,
-                      style: TextStyle(
-                          color: color, fontWeight: FontWeight.w600)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(rupiah(amount),
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-        ),
-      );
-
   Widget _topCategory(CatTotal? top) {
     final cat = top == null
         ? const Cat('', Icons.pie_chart_outline, Color(0xFF94A3B8))
@@ -260,28 +257,6 @@ class _HomeScreenState extends State<HomeScreen> {
           if (top != null)
             Text(rupiah(top.total),
                 style: const TextStyle(fontWeight: FontWeight.w700)),
-        ],
-      ),
-    );
-  }
-
-  Widget _catRow(CatTotal c, int total) {
-    final pct = (c.total * 100 / total).round();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          IconDot(cat: categoryOf(c.category), size: 32),
-          const SizedBox(width: 10),
-          Expanded(child: Text(c.category)),
-          Text(rupiah(c.total),
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-          SizedBox(
-            width: 44,
-            child: Text('$pct%',
-                textAlign: TextAlign.right,
-                style: TextStyle(color: mutedOf(context))),
-          ),
         ],
       ),
     );

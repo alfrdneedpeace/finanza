@@ -7,44 +7,53 @@ import 'soft_card.dart';
 
 /// Donut chart pengeluaran per kategori. [total] = jumlah semua [data].
 class DonutChart extends StatelessWidget {
-  const DonutChart({super.key, required this.data, required this.total});
+  const DonutChart({
+    super.key,
+    required this.data,
+    required this.total,
+    this.size = 200,
+  });
   final List<CatTotal> data;
   final int total;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 200,
-      height: 200,
+      width: size,
+      height: size,
       child: Stack(
         alignment: Alignment.center,
         children: [
           CustomPaint(
-            size: const Size(200, 200),
+            size: Size(size, size),
             painter: _DonutPainter(
               fractions: [for (final d in data) d.total / total],
               colors: [for (final d in data) categoryOf(d.category).color],
               emptyColor: Colors.grey.withAlpha(80),
+              stroke: size * 0.13,
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 44),
+            padding: EdgeInsets.symmetric(horizontal: size * 0.22),
             child: data.isEmpty
                 ? Text('Belum ada pengeluaran',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: mutedOf(context)))
+                    style: TextStyle(
+                        fontSize: size * 0.07, color: mutedOf(context)))
                 : Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(rupiah(total),
-                            style: const TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w700)),
+                            style: TextStyle(
+                                fontSize: size * 0.09,
+                                fontWeight: FontWeight.w700)),
                       ),
                       Text('Total',
                           style: TextStyle(
-                              fontSize: 12, color: mutedOf(context))),
+                              fontSize: size * 0.06, color: mutedOf(context))),
                     ],
                   ),
           ),
@@ -59,14 +68,15 @@ class _DonutPainter extends CustomPainter {
     required this.fractions,
     required this.colors,
     required this.emptyColor,
+    required this.stroke,
   });
   final List<double> fractions;
   final List<Color> colors;
   final Color emptyColor;
+  final double stroke;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stroke = 26.0;
     final rect = (Offset.zero & size).deflate(stroke / 2);
     final paint = Paint()
       ..style = PaintingStyle.stroke
@@ -89,3 +99,7 @@ class _DonutPainter extends CustomPainter {
   @override
   bool shouldRepaint(_DonutPainter old) => true;
 }
+
+/// Sisi donut besar: 90% lebar tersedia, dibatasi 200-360 agar tetap proporsional.
+double donutSide(double maxWidth) =>
+    (maxWidth * 0.9).clamp(200.0, 360.0).toDouble();
