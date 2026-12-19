@@ -20,7 +20,7 @@ Future<void> pumpHome(WidgetTester t, FakeService s, {VoidCallback? onSeeAll}) a
 void main() {
   testWidgets('kondisi kosong', (tester) async {
     await pumpHome(tester, FakeService());
-    expect(find.text('Finanza'), findsOneWidget);
+    expect(find.byKey(const Key('header-logo')), findsOneWidget); // logo Finanza di header
     expect(find.text('Saldo Saat Ini'), findsOneWidget);
     expect(find.text('Rp0'), findsWidgets);
     expect(find.text('Belum ada pengeluaran'), findsOneWidget);

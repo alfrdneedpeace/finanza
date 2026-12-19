@@ -81,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final d = _data;
     if (d == null) return const SizedBox.shrink();
     final muted = mutedOf(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final diff = d.month.income - d.month.expense;
     final top = d.monthCats.isEmpty ? null : d.monthCats.first;
     final total = d.cats.fold<int>(0, (sum, c) => sum + c.total);
@@ -90,9 +91,13 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Finanza',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 2),
+          Image.asset(
+            'assets/images/finanza_header_logo_${isDark ? 'dark' : 'light'}.png',
+            key: const Key('header-logo'),
+            height: 40,
+            semanticLabel: 'Finanza',
+          ),
+          const SizedBox(height: 4),
           Text(tanggalIndonesia(d.now), style: TextStyle(color: muted)),
           const SizedBox(height: 16),
           _balanceCard(d.balance),

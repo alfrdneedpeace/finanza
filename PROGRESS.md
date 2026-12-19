@@ -34,4 +34,5 @@
   - Hapus pemasukan yang membuat saldo negatif ditolak ("Tidak dapat dihapus: saldo akan menjadi negatif.").
   - TxTile: parameter opsional onTap dan showNote (tampilan Beranda/Statistik tidak berubah).
   - Tes: test/transactions_test.dart (unit + 9 widget test), test/history_service_test.dart (SQLite), fake_service (+all/get/update/delete/seed). Service, database, workflow, signing tidak diubah.
+- Branding: ikon launcher (Adaptive Icon: foreground = logo dompet di android_res/drawable-nodpi/finanza_icon_fg.png, background hitam #000000; ic_launcher_foreground.xml kini membungkus PNG itu) dan logo header Beranda (assets/images/finanza_header_logo_light.png / _dark.png, dipilih sesuai tema; versi light: teks putih diganti navy #0B1220 agar terbaca). pubspec: tambah assets/images/. Tes home_screen_test: cek logo (Key header-logo) menggantikan teks "Finanza". Belum diverifikasi di Actions/HP.
 - Berikutnya: Tahap 6 (Pengaturan, Backup/Restore), setelah disetujui.
