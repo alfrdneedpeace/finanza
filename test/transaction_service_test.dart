@@ -10,11 +10,16 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  late Database db;
   late TransactionService svc;
 
   setUp(() async {
-    svc = TransactionService(await AppDatabase.open(inMemoryDatabasePath));
+    db = await AppDatabase.open(inMemoryDatabasePath);
+    svc = TransactionService(db);
   });
+
+  // Tutup database tiap tes: database memori dibuang, tes berikut mulai kosong.
+  tearDown(() => db.close());
 
   Future<int> income(int amount, {String date = '2026-12-01'}) => svc.add(
       type: TxType.income,
