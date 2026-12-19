@@ -12,6 +12,7 @@ import '../widgets/soft_card.dart';
 import '../widgets/sum_card.dart';
 import '../widgets/tx_tile.dart';
 import 'spending_stats_screen.dart';
+import 'transaction_form_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.service, required this.onSeeAll});
@@ -70,8 +71,10 @@ class _HomeScreenState extends State<HomeScreen> {
             service: widget.service, initialPeriod: _period),
       ));
 
-  void _soon() => ScaffoldMessenger.of(context)
-      .showSnackBar(const SnackBar(content: Text('Segera hadir')));
+  void _openForm(TxType type) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => TransactionFormScreen(service: widget.service, type: type),
+      ));
 
   @override
   Widget build(BuildContext context) {
@@ -185,10 +188,10 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               _actionButton(const Key('btn-income'), 'Pemasukan', Icons.add,
-                  AppTheme.income),
+                  AppTheme.income, () => _openForm(TxType.income)),
               const SizedBox(width: 12),
               _actionButton(const Key('btn-expense'), 'Pengeluaran',
-                  Icons.remove, AppTheme.expense),
+                  Icons.remove, AppTheme.expense, () => _openForm(TxType.expense)),
             ],
           ),
         ],
@@ -262,11 +265,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _actionButton(Key key, String label, IconData icon, Color color) =>
+  Widget _actionButton(
+          Key key, String label, IconData icon, Color color, VoidCallback onTap) =>
       Expanded(
         child: ElevatedButton(
           key: key,
-          onPressed: _soon,
+          onPressed: onTap,
           style: ElevatedButton.styleFrom(
             backgroundColor: color,
             foregroundColor: Colors.white,

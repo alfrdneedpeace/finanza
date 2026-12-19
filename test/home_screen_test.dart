@@ -1,5 +1,6 @@
 import 'package:finanza/models/transaction.dart';
 import 'package:finanza/screens/home_screen.dart';
+import 'package:finanza/screens/transaction_form_screen.dart';
 import 'package:finanza/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,18 +74,22 @@ void main() {
     expect(s.ranges.last.to.weekday, DateTime.sunday);
   });
 
-  testWidgets('tombol Pemasukan/Pengeluaran menampilkan "Segera hadir"',
+  testWidgets('tombol Pemasukan/Pengeluaran membuka form sesuai jenis',
       (tester) async {
     await pumpHome(tester, FakeService());
-    for (final key in const [Key('btn-income'), Key('btn-expense')]) {
+    for (final (key, title) in const [
+      (Key('btn-income'), 'Tambah Pemasukan'),
+      (Key('btn-expense'), 'Tambah Pengeluaran'),
+    ]) {
       await tester.ensureVisible(find.byKey(key));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(key));
-      await tester.pump();
-      expect(find.text('Segera hadir'), findsOneWidget);
-      ScaffoldMessenger.of(tester.element(find.byType(HomeScreen)))
-          .clearSnackBars();
       await tester.pumpAndSettle();
+      expect(find.byType(TransactionFormScreen), findsOneWidget);
+      expect(find.text(title), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(TransactionFormScreen), findsNothing);
     }
   });
 

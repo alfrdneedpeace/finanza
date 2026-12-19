@@ -20,4 +20,11 @@
   - Service: tambah count() (read-only). Database, skema, aturan saldo tidak diubah.
   - Tes: test/spending_stats_test.dart, count di dashboard_queries_test.
   - Ringkasan Transaksi = angka (pemasukan, pengeluaran, selisih, jumlah) + riwayat LENGKAP periode terpilih (terbaru dulu, tanggal sama -> baru ditambah dulu), daftar dimuat lazy. Service: tambah inRange() (read-only).
-- Berikutnya: Tahap 4 (Form Transaksi), setelah disetujui.
+- Tahap 4 (Form Tambah Pemasukan/Pengeluaran): kode selesai, HASIL ACTIONS MENUNGGU.
+  - lib/screens/transaction_form_screen.dart: nominal besar + keypad 0-9/hapus (lib/widgets/number_pad.dart), grid kategori 2 kolom (sesuai jenis), catatan opsional, tanggal (default hari ini, bisa diubah), tombol Simpan.
+  - Validasi: nominal > Rp0, kategori wajib, "Saldo tidak mencukupi." (dari TransactionService, tidak diubah). Nominal maks 12 digit.
+  - Beranda: tombol Pemasukan/Pengeluaran membuka form (sebelumnya "Segera hadir"). Beranda dan halaman Statistik diperbarui otomatis lewat listener service.
+  - Tes: test/transaction_form_test.dart (8 widget test), fake_service (+add, MemoryService), home_screen_test (tes "Segera hadir" diganti tes buka form).
+  - Belum: tab Transaksi/riwayat penuh masih placeholder, edit/hapus transaksi (Tahap 5).
+  - Build APK sempat gagal di Actions (Kotlin 2.3.20 tidak ditemukan, diduga gangguan jaringan runner); status setelah re-run belum diketahui.
+- Berikutnya: Tahap 5 (Riwayat dan Detail), setelah disetujui.
