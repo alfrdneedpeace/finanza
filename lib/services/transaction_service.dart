@@ -1,5 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/transaction.dart';
+import 'period.dart';
+
+typedef Totals = ({int income, int expense});
+typedef CatTotal = ({String category, int total});
 
 class InsufficientBalanceException implements Exception {
   final String message = 'Saldo tidak mencukupi.';
@@ -9,7 +14,8 @@ class InsufficientBalanceException implements Exception {
 
 /// CRUD transaksi + aturan saldo. Setiap perubahan berjalan dalam satu
 /// transaksi database, sehingga data tidak setengah tersimpan.
-class TransactionService {
+/// Listener dipanggil setelah add/update/delete berhasil (UI menyegarkan diri).
+class TransactionService extends ChangeNotifier {
   TransactionService(this._db);
   final Database _db;
 
@@ -37,6 +43,9 @@ class TransactionService {
         throw InsufficientBalanceException();
       }
       return t.insert('transactions', tx.toMap());
+    }).then((id) {
+      notifyListeners();
+      return id;
     });
   }
 
@@ -56,7 +65,7 @@ class TransactionService {
         where: 'id = ?',
         whereArgs: [id],
       );
-    });
+    }).then((_) => notifyListeners());
   }
 
   /// Menghapus pemasukan yang membuat saldo negatif ditolak (saldo tidak
@@ -69,7 +78,7 @@ class TransactionService {
         throw InsufficientBalanceException();
       }
       await t.delete('transactions', where: 'id = ?', whereArgs: [id]);
-    });
+    }).then((_) => notifyListeners());
   }
 
   Future<Tx?> get(int id) => _find(_db, id);
@@ -78,6 +87,37 @@ class TransactionService {
   Future<List<Tx>> all() => _list();
 
   Future<List<Tx>> recent([int limit = 5]) => _list(limit);
+
+  /// Total pemasukan dan pengeluaran dalam rentang tanggal (inklusif).
+  Future<Totals> totals(DateRange r) async {
+    final rows = await _db.rawQuery(
+        'SELECT type, COALESCE(SUM(amount), 0) AS s FROM transactions '
+        'WHERE date BETWEEN ? AND ? GROUP BY type',
+        [dateKey(r.from), dateKey(r.to)]);
+    var income = 0, expense = 0;
+    for (final row in rows) {
+      final v = (row['s'] as num).toInt();
+      if (row['type'] == 'income') {
+        income = v;
+      } else {
+        expense = v;
+      }
+    }
+    return (income: income, expense: expense);
+  }
+
+  /// Pengeluaran per kategori dalam rentang tanggal, terbesar dulu.
+  Future<List<CatTotal>> expenseByCategory(DateRange r) async {
+    final rows = await _db.rawQuery(
+        "SELECT category, SUM(amount) AS s FROM transactions "
+        "WHERE type = 'expense' AND date BETWEEN ? AND ? "
+        "GROUP BY category ORDER BY s DESC, category ASC",
+        [dateKey(r.from), dateKey(r.to)]);
+    return [
+      for (final row in rows)
+        (category: row['category'] as String, total: (row['s'] as num).toInt())
+    ];
+  }
 
   Future<List<Tx>> _list([int? limit]) async {
     final rows = await _db.query('transactions',

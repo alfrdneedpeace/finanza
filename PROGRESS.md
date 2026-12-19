@@ -1,12 +1,16 @@
 # Finanza — Progres
-- Tahap 1 (Setup): selesai. Build Actions jalan, APK terpasang di HP.
-- Tahap 2 (Database): kode selesai; perbaikan isolasi tes dikirim, hasil Actions menunggu.
-  - lib/models/transaction.dart: model Tx, nominal int Rupiah.
-  - lib/database/app_database.dart: buka SQLite, tabel transactions.
-  - lib/services/transaction_service.dart: CRUD + saldo + tolak saldo negatif (add/update/delete), semua dalam transaksi DB.
-  - test/transaction_service_test.dart: 15 tes (sqflite_common_ffi).
-  - Perbaikan: 8 tes gagal karena database memori tidak ditutup antar-tes (singleInstance=true, path ':memory:' dipakai ulang, data bocor). Fix: tearDown(() => db.close()).
-  - Database belum disambungkan ke UI/main.dart (Tahap 3).
-- Asumsi: hapus pemasukan yang bikin saldo negatif ditolak. Konfirmasi.
-- Belum: kunci tanda tangan tetap (update APK tanpa hapus aplikasi lama).
-- Berikutnya: Tahap 3 (Dashboard), setelah disetujui.
+- Tahap 1 (Setup): selesai. Kerangka, tema Light/Dark/System, navigasi 3 tab, ikon adaptif, font Inter.
+- Tahap 2 (Database): selesai, semua tes lolos di GitHub Actions. Kunci tanda tangan permanen aktif (GitHub Secrets).
+  - lib/models/transaction.dart, lib/database/app_database.dart, lib/services/transaction_service.dart (CRUD, saldo, tolak saldo negatif).
+  - Asumsi: hapus pemasukan yang bikin saldo negatif ditolak.
+- Tahap 3 (Beranda + SQLite ke UI): kode selesai, HASIL ACTIONS MENUNGGU (analyze/test/build belum dijalankan).
+  - main.dart: buka database saat start, kirim TransactionService ke layar. Navigasi/tema Tahap 1 tidak diubah.
+  - TransactionService kini ChangeNotifier: Beranda memuat ulang otomatis setelah add/update/delete. Tambahan query: totals(), expenseByCategory().
+  - lib/services/period.dart (Hari Ini / Minggu Ini Senin-Minggu / Bulan Ini), lib/services/format.dart (Rp1.000.000, tanggal Indonesia).
+  - lib/models/categories.dart (ikon+warna 9 kategori pengeluaran, 4 pemasukan).
+  - lib/screens/home_screen.dart: saldo, ringkasan bulan ini, selisih, kategori terbesar, donut + pilihan periode, 5 transaksi terbaru, tombol Pemasukan/Pengeluaran (belum aktif: "Segera hadir").
+  - lib/widgets/: soft_card, tx_tile, donut_chart (CustomPaint, tanpa paket baru).
+  - Tes baru: period_format_test, dashboard_queries_test, home_screen_test; widget_test disesuaikan (service palsu tanpa SQLite).
+  - Asumsi: kategori terbesar = bulan ini; selisih bulanan boleh negatif; persentase dibulatkan.
+  - Belum: database gagal dibuka belum ditangani (Tahap 12).
+- Berikutnya: Tahap 4 (Form Transaksi), setelah disetujui.
