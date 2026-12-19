@@ -27,10 +27,17 @@ Future<void> tapButton(WidgetTester t, Key k) async {
   await t.pumpAndSettle();
 }
 
+/// Form bisa ter-scroll (mis. setelah pilih kategori): bawa tombol ke layar dulu.
+Future<void> tapKeypad(WidgetTester t, Key k) async {
+  await t.ensureVisible(find.byKey(k));
+  await t.pump();
+  await t.tap(find.byKey(k));
+  await t.pump();
+}
+
 Future<void> typeDigits(WidgetTester t, String digits) async {
   for (final c in digits.split('')) {
-    await t.tap(find.byKey(Key('key-$c')));
-    await t.pump();
+    await tapKeypad(t, Key('key-$c'));
   }
 }
 
@@ -52,8 +59,7 @@ void main() {
     await openForm(t, FakeService(), expense);
     await typeDigits(t, '1234');
     expect(find.text('Rp1.234'), findsOneWidget);
-    await t.tap(find.byKey(const Key('key-del')));
-    await t.pump();
+    await tapKeypad(t, const Key('key-del'));
     expect(find.text('Rp123'), findsOneWidget);
 
     await typeDigits(t, '4567890123'); // total 13 digit -> yang ke-13 diabaikan
@@ -158,9 +164,9 @@ void main() {
     await save(t);
     expect(find.text('Saldo tidak mencukupi.'), findsOneWidget);
     for (var i = 0; i < 3; i++) {
-      await t.tap(find.byKey(const Key('key-del')));
-      await t.pump();
+      await tapKeypad(t, const Key('key-del'));
     }
+    expect(find.text('Rp70'), findsOneWidget); // nominal benar-benar terkoreksi
     await save(t);
     expect(find.text('-Rp70'), findsOneWidget);
     expect(find.text('Rp49.930'), findsWidgets); // saldo baru
