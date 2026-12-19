@@ -6,13 +6,18 @@ import '../theme/app_theme.dart';
 import 'soft_card.dart';
 
 class TxTile extends StatelessWidget {
-  const TxTile({super.key, required this.tx});
+  const TxTile({super.key, required this.tx, this.onTap, this.showNote = false});
   final Tx tx;
+  final VoidCallback? onTap;
+
+  /// true: baris kedua menampilkan catatan (tanggal sudah ada di header grup).
+  final bool showNote;
 
   @override
   Widget build(BuildContext context) {
     final isIncome = tx.type == TxType.income;
-    return Padding(
+    final sub = showNote ? tx.note : tanggalPendek(tx.date);
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
@@ -24,8 +29,11 @@ class TxTile extends StatelessWidget {
               children: [
                 Text(tx.category,
                     style: const TextStyle(fontWeight: FontWeight.w600)),
-                Text(tanggalPendek(tx.date),
-                    style: TextStyle(fontSize: 12, color: mutedOf(context))),
+                if (sub != null && sub.isNotEmpty)
+                  Text(sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: mutedOf(context))),
               ],
             ),
           ),
@@ -39,5 +47,6 @@ class TxTile extends StatelessWidget {
         ],
       ),
     );
+    return onTap == null ? row : InkWell(onTap: onTap, child: row);
   }
 }

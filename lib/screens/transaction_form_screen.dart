@@ -13,9 +13,13 @@ class TransactionFormScreen extends StatefulWidget {
     super.key,
     required this.service,
     required this.type,
+    this.editing,
   });
   final TransactionService service;
   final TxType type;
+
+  /// Diisi saat mengubah transaksi yang sudah ada.
+  final Tx? editing;
 
   @override
   State<TransactionFormScreen> createState() => _TransactionFormScreenState();
@@ -23,12 +27,12 @@ class TransactionFormScreen extends StatefulWidget {
 
 class _TransactionFormScreenState extends State<TransactionFormScreen> {
   static const _maxBefore = 99999999999; // nominal maksimal 12 digit
-  int _amount = 0;
-  String? _category;
+  late int _amount = widget.editing?.amount ?? 0;
+  late String? _category = widget.editing?.category;
   String? _error;
   bool _saving = false;
-  final _note = TextEditingController();
-  late DateTime _date = _today();
+  late final _note = TextEditingController(text: widget.editing?.note ?? '');
+  late DateTime _date = widget.editing?.date ?? _today();
 
   static DateTime _today() {
     final n = DateTime.now();
@@ -83,13 +87,23 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     }
     _saving = true;
     try {
-      await widget.service.add(
-        type: widget.type,
-        amount: _amount,
-        category: cat,
-        note: _note.text,
-        date: _date,
-      );
+      final e = widget.editing;
+      if (e == null) {
+        await widget.service.add(
+          type: widget.type,
+          amount: _amount,
+          category: cat,
+          note: _note.text,
+          date: _date,
+        );
+      } else {
+        await widget.service.update(e.copyWith(
+          amount: _amount,
+          category: cat,
+          note: _note.text,
+          date: _date,
+        ));
+      }
       if (mounted) Navigator.of(context).pop();
     } on InsufficientBalanceException catch (e) {
       _fail(e.message);
@@ -109,7 +123,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text(_isIncome ? 'Tambah Pemasukan' : 'Tambah Pengeluaran',
+        title: Text(
+            '${widget.editing == null ? 'Tambah' : 'Ubah'} ${_isIncome ? 'Pemasukan' : 'Pengeluaran'}',
             style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: SingleChildScrollView(

@@ -27,6 +27,7 @@ class FakeService extends TransactionService {
     this.countValue = 0,
     this.rangeTx = const [],
     this.insufficient = false,
+    this.allTx = const [],
   }) : super(NoDb());
 
   final int balanceValue;
@@ -36,11 +37,15 @@ class FakeService extends TransactionService {
   final int countValue;
   final List<Tx> rangeTx;
   final bool insufficient;
+  final List<Tx> allTx;
   final List<Added> added = [];
   final List<DateRange> ranges = [];
 
   @override
   Future<int> balance() async => balanceValue;
+
+  @override
+  Future<List<Tx>> all() async => allTx;
 
   @override
   Future<int> add({
@@ -141,5 +146,57 @@ class MemoryService extends FakeService {
     txs.add(tx);
     notifyListeners();
     return _id;
+  }
+
+  /// Data awal sinkron (tanpa await) untuk tes tampilan.
+  void seed(TxType type, int amount, String category, DateTime date,
+      {String? note}) {
+    txs.add(Tx(
+      id: ++_id,
+      type: type,
+      amount: amount,
+      category: category,
+      note: note,
+      date: date,
+      createdAt: DateTime(2026, 12, 18, 9, 5),
+    ));
+  }
+
+  @override
+  Future<List<Tx>> all() async {
+    final l = List<Tx>.of(txs);
+    l.sort((a, b) {
+      final c = b.date.compareTo(a.date);
+      return c != 0 ? c : b.id!.compareTo(a.id!);
+    });
+    return l;
+  }
+
+  @override
+  Future<Tx?> get(int id) async {
+    for (final t in txs) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> update(Tx tx) async {
+    final i = txs.indexWhere((t) => t.id == tx.id);
+    if (i < 0) throw StateError('Transaksi tidak ditemukan.');
+    if (_bal - txs[i].signedAmount + tx.signedAmount < 0) {
+      throw InsufficientBalanceException();
+    }
+    txs[i] = tx;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> delete(int id) async {
+    final i = txs.indexWhere((t) => t.id == id);
+    if (i < 0) return;
+    if (_bal - txs[i].signedAmount < 0) throw InsufficientBalanceException();
+    txs.removeAt(i);
+    notifyListeners();
   }
 }

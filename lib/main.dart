@@ -51,7 +51,7 @@ class _MainShellState extends State<MainShell> {
     final pages = [
       HomeScreen(
           service: widget.service, onSeeAll: () => setState(() => _index = 1)),
-      const TransactionsScreen(),
+      TransactionsScreen(service: widget.service),
       const SettingsScreen(),
     ];
     return Scaffold(

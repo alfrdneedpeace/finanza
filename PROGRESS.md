@@ -27,4 +27,11 @@
   - Tes: test/transaction_form_test.dart (8 widget test), fake_service (+add, MemoryService), home_screen_test (tes "Segera hadir" diganti tes buka form).
   - Belum: tab Transaksi/riwayat penuh masih placeholder, edit/hapus transaksi (Tahap 5).
   - Build APK sempat gagal di Actions (Kotlin 2.3.20 tidak ditemukan, diduga gangguan jaringan runner); status setelah re-run belum diketahui.
-- Berikutnya: Tahap 5 (Riwayat dan Detail), setelah disetujui.
+- Tahap 5 (Riwayat, Detail, Edit, Hapus): kode selesai, HASIL ACTIONS MENUNGGU.
+  - Tab Transaksi (lib/screens/transactions_screen.dart): semua transaksi dari SQLite, terbaru dulu, tanggal sama -> yang baru ditambah dulu, dikelompokkan per tanggal, tampil ikon kategori, catatan (jika ada), nominal +/- berwarna. Daftar lazy dan otomatis diperbarui lewat listener service.
+  - Detail (lib/screens/transaction_detail_screen.dart): jenis, nominal, kategori, tanggal, catatan, waktu dicatat; tombol Edit dan Hapus (dialog konfirmasi).
+  - Edit: TransactionFormScreen dipakai ulang (parameter editing); memanggil service.update() (aturan saldo tidak diubah, gagal -> data lama utuh).
+  - Hapus pemasukan yang membuat saldo negatif ditolak ("Tidak dapat dihapus: saldo akan menjadi negatif.").
+  - TxTile: parameter opsional onTap dan showNote (tampilan Beranda/Statistik tidak berubah).
+  - Tes: test/transactions_test.dart (unit + 9 widget test), test/history_service_test.dart (SQLite), fake_service (+all/get/update/delete/seed). Service, database, workflow, signing tidak diubah.
+- Berikutnya: Tahap 6 (Pengaturan, Backup/Restore), setelah disetujui.
