@@ -32,14 +32,16 @@ class SettingsScreen extends StatelessWidget {
               builder: (_, current, __) => Column(
                 children: [
                   for (final (m, label, icon) in _options)
-                    ListTile(
-                      key: Key('theme-${m.name}'),
-                      leading: Icon(icon),
-                      title: Text(label),
-                      trailing: current == m
-                          ? const Icon(Icons.check, color: AppTheme.emerald)
-                          : null,
-                      onTap: () => onChanged(m),
+                    _inkTile(
+                      ListTile(
+                        key: Key('theme-${m.name}'),
+                        leading: Icon(icon),
+                        title: Text(label),
+                        trailing: current == m
+                            ? const Icon(Icons.check, color: AppTheme.emerald)
+                            : null,
+                        onTap: () => onChanged(m),
+                      ),
                     ),
                 ],
               ),
@@ -48,13 +50,15 @@ class SettingsScreen extends StatelessWidget {
           _title('Tentang'),
           SoftCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: ListTile(
-              key: const Key('about-tile'),
-              leading: const Icon(Icons.info_outline),
-              title: const Text('Tentang Finanza'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+            child: _inkTile(
+              ListTile(
+                key: const Key('about-tile'),
+                leading: const Icon(Icons.info_outline),
+                title: const Text('Tentang Finanza'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+                ),
               ),
             ),
           ),
@@ -62,6 +66,15 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// ListTile di dalam kartu berlatar warna: beri Material transparan sendiri
+  /// agar ripple terlihat (di atas latar kartu) dan tidak memicu error Flutter.
+  static Widget _inkTile(Widget tile) => Material(
+        type: MaterialType.transparency,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(20),
+        child: tile,
+      );
 
   Widget _title(String t) => Padding(
         padding: const EdgeInsets.only(top: 24, bottom: 10),
