@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart' show getDatabasesPath;
 import 'database/app_database.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
@@ -9,15 +12,45 @@ import 'theme/app_theme.dart';
 /// Mode tampilan. Default mengikuti sistem Android.
 final ValueNotifier<ThemeMode> themeMode = ValueNotifier(ThemeMode.system);
 
+/// Menyimpan pilihan tema di file kecil lokal (tanpa dependency).
+/// Isi file tidak valid / tidak ada / gagal dibaca -> System.
+class ThemeStore {
+  ThemeStore(this.path);
+  final String path;
+
+  ThemeMode load() {
+    try {
+      final v = File(path).readAsStringSync().trim();
+      return ThemeMode.values
+          .firstWhere((m) => m.name == v, orElse: () => ThemeMode.system);
+    } catch (_) {
+      return ThemeMode.system;
+    }
+  }
+
+  void save(ThemeMode mode) {
+    try {
+      final f = File(path);
+      f.parent.createSync(recursive: true);
+      f.writeAsStringSync(mode.name, flush: true);
+    } catch (_) {
+      // Gagal menyimpan tidak boleh membuat aplikasi error; tema tetap berlaku.
+    }
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final store = ThemeStore('${await getDatabasesPath()}/finanza_theme.txt');
+  themeMode.value = store.load();
   final db = await AppDatabase.open();
-  runApp(FinanzaApp(service: TransactionService(db)));
+  runApp(FinanzaApp(service: TransactionService(db), themeStore: store));
 }
 
 class FinanzaApp extends StatelessWidget {
-  const FinanzaApp({super.key, required this.service});
+  const FinanzaApp({super.key, required this.service, this.themeStore});
   final TransactionService service;
+  final ThemeStore? themeStore;
 
   @override
   Widget build(BuildContext context) {
@@ -29,15 +62,16 @@ class FinanzaApp extends StatelessWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: mode,
-        home: MainShell(service: service),
+        home: MainShell(service: service, themeStore: themeStore),
       ),
     );
   }
 }
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key, required this.service});
+  const MainShell({super.key, required this.service, this.themeStore});
   final TransactionService service;
+  final ThemeStore? themeStore;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -46,13 +80,18 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _index = 0;
 
+  void _setTheme(ThemeMode m) {
+    themeMode.value = m;
+    widget.themeStore?.save(m);
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
       HomeScreen(
           service: widget.service, onSeeAll: () => setState(() => _index = 1)),
       TransactionsScreen(service: widget.service),
-      const SettingsScreen(),
+      SettingsScreen(mode: themeMode, onChanged: _setTheme),
     ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: _index, children: pages)),
