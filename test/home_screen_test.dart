@@ -68,8 +68,13 @@ void main() {
   testWidgets('ganti periode memuat rentang minggu (Senin-Minggu)', (tester) async {
     final s = FakeService();
     await pumpHome(tester, s);
+    final before = s.ranges.length;
+    // Logo header membuat pemilih periode berada di bawah layar uji: bawa ke layar dulu.
+    await tester.ensureVisible(find.text('Minggu Ini'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Minggu Ini'));
     await tester.pumpAndSettle();
+    expect(s.ranges.length, greaterThan(before)); // tap benar-benar memuat ulang
     expect(s.ranges.last.from.weekday, DateTime.monday);
     expect(s.ranges.last.to.weekday, DateTime.sunday);
   });
