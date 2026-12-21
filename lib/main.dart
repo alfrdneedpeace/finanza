@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart' show getDatabasesPath;
 import 'database/app_database.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/splash_screen.dart';
 import 'screens/transactions_screen.dart';
 import 'services/transaction_service.dart';
 import 'theme/app_theme.dart';
@@ -43,9 +44,62 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = ThemeStore('${await getDatabasesPath()}/finanza_theme.txt');
   themeMode.value = store.load();
-  final db = await AppDatabase.open();
-  runApp(FinanzaApp(service: TransactionService(db), themeStore: store));
+  // Splash langsung tampil; database dibuka di latar, lalu langsung ke Beranda.
+  runApp(FinanzaBoot(store: store));
 }
+
+Future<TransactionService> _openService() async =>
+    TransactionService(await AppDatabase.open());
+
+/// Menampilkan splash selama database dibuka, lalu aplikasi. Tanpa jeda buatan.
+class FinanzaBoot extends StatefulWidget {
+  const FinanzaBoot({super.key, required this.store, this.open = _openService});
+  final ThemeStore store;
+  final Future<TransactionService> Function() open;
+
+  @override
+  State<FinanzaBoot> createState() => _FinanzaBootState();
+}
+
+class _FinanzaBootState extends State<FinanzaBoot> {
+  late final Future<TransactionService> _service = widget.open();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<TransactionService>(
+      future: _service,
+      builder: (context, snap) {
+        final service = snap.data;
+        if (service != null) {
+          return FinanzaApp(service: service, themeStore: widget.store);
+        }
+        return _themed(
+            snap.hasError ? const _StartupError() : const SplashScreen());
+      },
+    );
+  }
+}
+
+class _StartupError extends StatelessWidget {
+  const _StartupError();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Center(child: Text('Gagal membuka database.')));
+}
+
+/// MaterialApp sementara (splash/error) dengan tema pilihan pengguna.
+Widget _themed(Widget home) => ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeMode,
+      builder: (_, mode, __) => MaterialApp(
+        title: 'Finanza',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: mode,
+        home: home,
+      ),
+    );
 
 class FinanzaApp extends StatelessWidget {
   const FinanzaApp({super.key, required this.service, this.themeStore});
@@ -91,7 +145,8 @@ class _MainShellState extends State<MainShell> {
       HomeScreen(
           service: widget.service, onSeeAll: () => setState(() => _index = 1)),
       TransactionsScreen(service: widget.service),
-      SettingsScreen(mode: themeMode, onChanged: _setTheme),
+      SettingsScreen(
+          mode: themeMode, onChanged: _setTheme, service: widget.service),
     ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: _index, children: pages)),

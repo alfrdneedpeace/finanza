@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   sqflite: ^2.3.3
+  file_picker: ^13.0.0
 
 dev_dependencies:
   flutter_test:

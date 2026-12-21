@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sama dengan SplashScreen.darkHex di lib/screens/splash_screen.dart -->
+    <color name="splash_background">#002016</color>
+</resources>

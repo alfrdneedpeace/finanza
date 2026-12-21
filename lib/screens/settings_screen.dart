@@ -1,13 +1,29 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
+import '../services/backup_service.dart';
+import '../services/file_saver.dart';
+import '../services/transaction_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/soft_card.dart';
 
 /// Pengaturan: Tampilan (tema) dan Tentang.
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.mode, required this.onChanged});
+  const SettingsScreen({
+    super.key,
+    required this.mode,
+    required this.onChanged,
+    this.service,
+    this.saveBackup = saveWithPicker,
+  });
   final ValueListenable<ThemeMode> mode;
   final ValueChanged<ThemeMode> onChanged;
+
+  /// Bagian Data (Backup) hanya tampil jika service diberikan.
+  final TransactionService? service;
+  final BackupSaver saveBackup;
 
   static const _options = [
     (ThemeMode.light, 'Light Mode', Icons.light_mode_outlined),
@@ -47,6 +63,22 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (service != null) ...[
+            _title('Data'),
+            SoftCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: _inkTile(
+                ListTile(
+                  key: const Key('backup-tile'),
+                  leading: const Icon(Icons.upload_file_outlined),
+                  title: const Text('Backup Data'),
+                  subtitle: const Text('Simpan semua transaksi ke file JSON'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _backup(context),
+                ),
+              ),
+            ),
+          ],
           _title('Tentang'),
           SoftCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -67,6 +99,21 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  /// Backup hanya MEMBACA database. Dibatalkan = tanpa notifikasi.
+  Future<void> _backup(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String m) => messenger.showSnackBar(SnackBar(content: Text(m)));
+    final now = DateTime.now();
+    try {
+      final txs = await service!.all();
+      final bytes = Uint8List.fromList(utf8.encode(buildBackupJson(txs, now)));
+      final saved = await saveBackup(backupFileName(now), bytes);
+      if (saved != null) say('Backup berhasil disimpan.');
+    } catch (_) {
+      say('Backup gagal. Coba lagi.');
+    }
+  }
+
   /// ListTile di dalam kartu berlatar warna: beri Material transparan sendiri
   /// agar ripple terlihat (di atas latar kartu) dan tidak memicu error Flutter.
   static Widget _inkTile(Widget tile) => Material(
@@ -83,22 +130,90 @@ class SettingsScreen extends StatelessWidget {
       );
 }
 
-/// Halaman Tentang: hanya menampilkan nama aplikasi.
+/// Halaman Tentang Finanza (satu halaman; tidak ada halaman Developer terpisah).
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
+  static const _info = [
+    ('Nama Produk', 'Finanza'),
+    ('Versi', '1.0.0'),
+    ('Developer', 'Gracivara Studio'),
+    ('Founder & Developer', 'Alfrd'),
+    ('Platform', 'Android'),
+    ('Penyimpanan', 'Lokal (Offline)'),
+  ];
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          title: const Text('Tentang Finanza',
-              style: TextStyle(fontWeight: FontWeight.w700)),
+  Widget build(BuildContext context) {
+    final muted = mutedOf(context);
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text('Tentang Finanza',
+            style: TextStyle(fontWeight: FontWeight.w700)),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _p('Finanza adalah aplikasi pencatat keuangan pribadi yang dirancang untuk membantu pengguna mengelola pemasukan, pengeluaran, dan saldo dengan cara yang sederhana dan terorganisir.'),
+            _p('Dikembangkan dengan mengutamakan kesederhanaan, kenyamanan, dan fungsionalitas, Finanza menghadirkan pengalaman pencatatan keuangan yang praktis tanpa fitur yang berlebihan. Dengan antarmuka minimalis dan navigasi yang mudah dipahami, pengguna dapat mencatat transaksi serta memantau kondisi keuangan sehari-hari dengan lebih mudah.'),
+            _p('Finanza dirancang sebagai aplikasi yang sepenuhnya offline. Seluruh data transaksi disimpan secara lokal di perangkat pengguna, sehingga tidak memerlukan koneksi internet, registrasi akun, maupun layanan cloud untuk menjalankan fungsi utamanya.'),
+            _h('Informasi Aplikasi'),
+            SoftCard(
+              child: Column(
+                children: [
+                  for (final (label, value) in _info)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(label, style: TextStyle(color: muted)),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Text(value,
+                                textAlign: TextAlign.right,
+                                style:
+                                    const TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _h('Prinsip Pengembangan'),
+            _p('Finanza dibangun dengan prinsip bahwa pengelolaan keuangan tidak harus menjadi sesuatu yang rumit. Aplikasi ini berfokus pada fungsi utama yang benar-benar dibutuhkan, dengan tetap memperhatikan kemudahan penggunaan, privasi data, dan pengalaman pengguna.'),
+            _p('Kami berharap Finanza dapat menjadi alat sederhana yang membantu pengguna membangun kebiasaan mencatat dan memahami keuangan pribadi dengan lebih baik.'),
+            const SizedBox(height: 16),
+            const Center(
+              child: Text('Built with purpose. Made with care.',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Text('© 2026 Gracivara Studio. All rights reserved.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: muted)),
+            ),
+          ],
         ),
-        body: const Center(
-          child: Text('Finanza',
-              style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
-        ),
+      ),
+    );
+  }
+
+  static Widget _h(String t) => Padding(
+        padding: const EdgeInsets.only(top: 24, bottom: 10),
+        child: Text(t,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      );
+
+  static Widget _p(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Text(t, style: const TextStyle(height: 1.5)),
       );
 }
