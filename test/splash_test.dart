@@ -60,10 +60,23 @@ void main() {
     testWidgets('hanya artwork: tanpa logo/teks kedua dan tanpa animasi',
         (t) async {
       await t.pumpWidget(app(ThemeMode.light));
-      expect(find.byType(Image), findsOneWidget);
-      expect(find.byType(Text), findsNothing);
-      expect(find.byType(AnimatedOpacity), findsNothing);
-      expect(find.byType(FadeTransition), findsNothing);
+      // Tidak ada animasi yang berjalan terus (pumpAndSettle akan timeout bila ada).
+      await t.pumpAndSettle();
+
+      // Periksa hanya isi SplashScreen. FadeTransition lain di pohon widget milik
+      // transisi route bawaan MaterialApp (berada DI LUAR SplashScreen).
+      final splash = find.byType(SplashScreen);
+      expect(find.descendant(of: splash, matching: find.byType(Image)),
+          findsOneWidget);
+      expect(find.descendant(of: splash, matching: find.byType(Text)),
+          findsNothing);
+      expect(find.descendant(of: splash, matching: find.byType(AnimatedOpacity)),
+          findsNothing);
+      expect(find.descendant(of: splash, matching: find.byType(FadeTransition)),
+          findsNothing);
+      // Gambar tampil langsung, tanpa efek fade-in.
+      expect(t.widget<Image>(find.byKey(const Key('splash-image'))).frameBuilder,
+          isNull);
     });
 
     testWidgets('potret: memenuhi layar tanpa ubah rasio (cover)', (t) async {
