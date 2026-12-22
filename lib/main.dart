@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -45,9 +44,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = ThemeStore('${await getDatabasesPath()}/finanza_theme.txt');
   themeMode.value = store.load();
-  // Mulai memuat artwork splash sebelum frame pertama (sesuai tema tersimpan).
-  SplashScreen.warmUp(themeMode.value,
-      WidgetsBinding.instance.platformDispatcher.platformBrightness);
   // Splash langsung tampil; database dibuka di latar, lalu langsung ke Beranda.
   runApp(FinanzaBoot(store: store));
 }
@@ -55,47 +51,18 @@ Future<void> main() async {
 Future<TransactionService> _openService() async =>
     TransactionService(await AppDatabase.open());
 
-/// Menampilkan artwork splash MINIMAL [minSplash] (dan sampai database siap),
-/// lalu langsung ke Beranda. Tanpa durasi minimum, database yang cepat terbuka
-/// membuat artwork diganti Beranda sebelum sempat terlihat.
+/// Splash polos selama database dibuka (tanpa durasi buatan), lalu Beranda.
 class FinanzaBoot extends StatefulWidget {
-  const FinanzaBoot({
-    super.key,
-    required this.store,
-    this.open = _openService,
-    this.minSplash = SplashScreen.minDuration,
-  });
+  const FinanzaBoot({super.key, required this.store, this.open = _openService});
   final ThemeStore store;
   final Future<TransactionService> Function() open;
-  final Duration minSplash;
 
   @override
   State<FinanzaBoot> createState() => _FinanzaBootState();
 }
 
 class _FinanzaBootState extends State<FinanzaBoot> {
-  Timer? _minTimer;
-  late final Future<TransactionService> _service = _boot();
-
-  Future<TransactionService> _boot() async {
-    final minimum = Completer<void>();
-    _minTimer = Timer(widget.minSplash, minimum.complete);
-    final TransactionService service;
-    try {
-      service = await widget.open(); // berjalan paralel dengan hitung mundur
-    } catch (_) {
-      _minTimer?.cancel(); // gagal: tampilkan pesan error segera
-      rethrow;
-    }
-    await minimum.future;
-    return service;
-  }
-
-  @override
-  void dispose() {
-    _minTimer?.cancel();
-    super.dispose();
-  }
+  late final Future<TransactionService> _service = widget.open();
 
   @override
   Widget build(BuildContext context) {
