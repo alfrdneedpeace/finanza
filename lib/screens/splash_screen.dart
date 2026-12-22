@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Splash: artwork portrait penuh (logo + tulisan sudah ada di gambar).
+/// Splash: artwork penuh (logo + tulisan sudah ada di gambar), TANPA dipotong.
 /// Light/Dark mengikuti tema aplikasi (pilihan pengguna), bukan hanya sistem.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
@@ -11,20 +11,31 @@ class SplashScreen extends StatelessWidget {
   static const lightAsset = 'assets/images/finanza_splash_light_v3.png';
   static const darkAsset = 'assets/images/finanza_splash_dark.png';
 
+  /// Lama splash minimal ditampilkan sebelum Beranda.
+  static const minDuration = Duration(milliseconds: 1500);
+
+  static String assetFor(ThemeMode mode, Brightness system) {
+    final dark = mode == ThemeMode.dark ||
+        (mode == ThemeMode.system && system == Brightness.dark);
+    return dark ? darkAsset : lightAsset;
+  }
+
+  /// Mulai memuat artwork sebelum frame pertama agar langsung tampil.
+  static void warmUp(ThemeMode mode, Brightness system) {
+    AssetImage(assetFor(mode, system)).resolve(ImageConfiguration.empty);
+  }
+
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final landscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
     return Scaffold(
       backgroundColor: Color(dark ? darkHex : lightHex),
       body: SizedBox.expand(
         child: Image.asset(
           dark ? darkAsset : lightAsset,
           key: const Key('splash-image'),
-          // Potret: penuhi layar tanpa mengubah rasio (logo di tengah tetap utuh).
-          // Lanskap: tampilkan utuh agar logo tidak terpotong.
-          fit: landscape ? BoxFit.contain : BoxFit.cover,
+          // contain: seluruh artwork terlihat, rasio tetap, tidak ada yang terpotong.
+          fit: BoxFit.contain,
           alignment: Alignment.center,
           gaplessPlayback: true,
         ),

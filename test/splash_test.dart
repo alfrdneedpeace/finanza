@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:finanza/main.dart';
 import 'package:finanza/screens/splash_screen.dart';
 import 'package:finanza/services/transaction_service.dart';
 import 'package:finanza/theme/app_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_service.dart';
@@ -79,19 +81,18 @@ void main() {
           isNull);
     });
 
-    testWidgets('potret: memenuhi layar tanpa ubah rasio (cover)', (t) async {
+    testWidgets('potret: seluruh artwork terlihat tanpa dipotong (contain)',
+        (t) async {
       t.view.physicalSize = const Size(900, 2000);
       t.view.devicePixelRatio = 1.0;
       addTearDown(t.view.reset);
       await t.pumpWidget(app(ThemeMode.light));
       final img = t.widget<Image>(find.byKey(const Key('splash-image')));
-      expect(img.fit, BoxFit.cover);
-      expect(t.getSize(find.byKey(const Key('splash-image'))),
-          const Size(900, 2000));
+      expect(img.fit, BoxFit.contain);
+      expect(img.alignment, Alignment.center);
     });
 
-    testWidgets('lanskap: ditampilkan utuh agar logo tidak terpotong',
-        (t) async {
+    testWidgets('lanskap: tetap contain', (t) async {
       t.view.physicalSize = const Size(2000, 900);
       t.view.devicePixelRatio = 1.0;
       addTearDown(t.view.reset);
@@ -99,9 +100,35 @@ void main() {
       expect(t.widget<Image>(find.byKey(const Key('splash-image'))).fit,
           BoxFit.contain);
     });
+
+    test('assetFor: tema pilihan pengguna dan sistem', () {
+      expect(SplashScreen.assetFor(ThemeMode.dark, Brightness.light),
+          SplashScreen.darkAsset);
+      expect(SplashScreen.assetFor(ThemeMode.light, Brightness.dark),
+          SplashScreen.lightAsset);
+      expect(SplashScreen.assetFor(ThemeMode.system, Brightness.dark),
+          SplashScreen.darkAsset);
+      expect(SplashScreen.assetFor(ThemeMode.system, Brightness.light),
+          SplashScreen.lightAsset);
+    });
   });
 
   group('FinanzaBoot', () {
+    testWidgets('artwork tampil minimal 1,5 detik, lalu langsung Beranda',
+        (t) async {
+      await t.pumpWidget(FinanzaBoot(
+          store: ThemeStore('/tmp/tidak-dipakai'),
+          open: () async => FakeService())); // database siap seketika
+      await t.pump(const Duration(milliseconds: 1400));
+      expect(find.byType(SplashScreen), findsOneWidget); // masih splash
+      expect(find.byType(MainShell), findsNothing);
+
+      await t.pump(const Duration(milliseconds: 200));
+      await t.pump();
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.byType(MainShell), findsOneWidget);
+    });
+
     testWidgets('splash saat database dibuka, lalu langsung Beranda', (t) async {
       final c = Completer<TransactionService>();
       await t.pumpWidget(
@@ -110,7 +137,11 @@ void main() {
       expect(find.byType(MainShell), findsNothing);
 
       c.complete(FakeService());
-      await t.pumpAndSettle();
+      await t.pump(); // database siap, tapi durasi minimum belum habis
+      expect(find.byType(SplashScreen), findsOneWidget);
+
+      await t.pump(SplashScreen.minDuration); // durasi minimum habis
+      await t.pump();
       expect(find.byType(SplashScreen), findsNothing);
       expect(find.byType(MainShell), findsOneWidget);
     });
@@ -133,6 +164,28 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Gagal membuka database.'), findsOneWidget);
       expect(find.byType(SplashScreen), findsNothing);
+    });
+  });
+
+  group('Aset artwork', () {
+    // Memastikan aset benar-benar terdaftar di bundle dan berupa PNG valid
+    // (bukan sekadar widget yang membuat Image tanpa memuatnya).
+    Future<ui.Image> decode(WidgetTester t, String path) async {
+      final data = await t.runAsync(() => rootBundle.load(path));
+      final codec = await t.runAsync(
+          () => ui.instantiateImageCodec(data!.buffer.asUint8List()));
+      final frame = await t.runAsync(() => codec!.getNextFrame());
+      return frame!.image;
+    }
+
+    testWidgets('Dark: terdaftar dan terbaca (841x1870)', (t) async {
+      final img = await decode(t, SplashScreen.darkAsset);
+      expect((img.width, img.height), (841, 1870));
+    });
+
+    testWidgets('Light v3: terdaftar dan terbaca (941x1672)', (t) async {
+      final img = await decode(t, SplashScreen.lightAsset);
+      expect((img.width, img.height), (941, 1672));
     });
   });
 
