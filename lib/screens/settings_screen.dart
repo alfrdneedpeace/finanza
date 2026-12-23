@@ -3,7 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
+import '../services/auto_backup.dart';
 import '../services/backup_service.dart';
+import '../services/format.dart';
 import '../services/file_saver.dart';
 import '../services/transaction_service.dart';
 import '../theme/app_theme.dart';
@@ -17,6 +19,7 @@ class SettingsScreen extends StatelessWidget {
     required this.onChanged,
     this.service,
     this.saveBackup = saveWithPicker,
+    this.autoBackup,
   });
   final ValueListenable<ThemeMode> mode;
   final ValueChanged<ThemeMode> onChanged;
@@ -24,6 +27,7 @@ class SettingsScreen extends StatelessWidget {
   /// Bagian Data (Backup) hanya tampil jika service diberikan.
   final TransactionService? service;
   final BackupSaver saveBackup;
+  final AutoBackup? autoBackup;
 
   static const _options = [
     (ThemeMode.light, 'Light Mode', Icons.light_mode_outlined),
@@ -67,15 +71,33 @@ class SettingsScreen extends StatelessWidget {
             _title('Data'),
             SoftCard(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: _inkTile(
-                ListTile(
-                  key: const Key('backup-tile'),
-                  leading: const Icon(Icons.upload_file_outlined),
-                  title: const Text('Backup Data'),
-                  subtitle: const Text('Simpan semua transaksi ke file JSON'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _backup(context),
-                ),
+              child: Column(
+                children: [
+                  if (autoBackup != null)
+                    ListenableBuilder(
+                      listenable: autoBackup!,
+                      builder: (ctx, _) => _inkTile(
+                        ListTile(
+                          key: const Key('auto-backup-tile'),
+                          leading: const Icon(Icons.autorenew),
+                          title: const Text('Backup Otomatis'),
+                          subtitle: Text(_autoStatus(autoBackup!)),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _chooseFolder(ctx),
+                        ),
+                      ),
+                    ),
+                  _inkTile(
+                    ListTile(
+                      key: const Key('backup-tile'),
+                      leading: const Icon(Icons.upload_file_outlined),
+                      title: const Text('Backup Data'),
+                      subtitle: const Text('Simpan semua transaksi ke file JSON'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _backup(context),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -97,6 +119,46 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  static String _hm(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  static String _autoStatus(AutoBackup b) {
+    if (!b.configured) return 'Belum aktif. Ketuk untuk memilih folder Finanza.';
+    if (b.lastError != null) return 'Gagal: ${b.lastError}';
+    if (b.notice != null) return b.notice!;
+    final t = b.lastSuccess;
+    return t == null
+        ? 'Aktif. Menunggu perubahan data.'
+        : 'Aktif. Terakhir disimpan ${tanggalPendek(t)}, ${_hm(t)}.';
+  }
+
+  /// Pilih folder backup otomatis (izin diminta sekali; disimpan permanen).
+  Future<void> _chooseFolder(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Backup Otomatis'),
+        content: const Text(autoBackupExplanation),
+        actions: [
+          TextButton(
+            key: const Key('auto-cancel'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            key: const Key('auto-choose'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Pilih Folder'),
+          ),
+        ],
+      ),
+    );
+    if (go != true) return;
+    final r = await autoBackup!.chooseFolder();
+    messenger.showSnackBar(SnackBar(content: Text(chooseFolderMessage(r))));
   }
 
   /// Backup hanya MEMBACA database. Dibatalkan = tanpa notifikasi.

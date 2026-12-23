@@ -7,6 +7,8 @@ import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/transactions_screen.dart';
+import 'services/auto_backup.dart';
+import 'services/backup_folder.dart';
 import 'services/transaction_service.dart';
 import 'theme/app_theme.dart';
 
@@ -42,10 +44,15 @@ class ThemeStore {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final store = ThemeStore('${await getDatabasesPath()}/finanza_theme.txt');
+  final dir = await getDatabasesPath();
+  final store = ThemeStore('$dir/finanza_theme.txt');
   themeMode.value = store.load();
   // Splash langsung tampil; database dibuka di latar, lalu langsung ke Beranda.
-  runApp(FinanzaBoot(store: store));
+  runApp(FinanzaBoot(
+    store: store,
+    backupConfig: BackupConfigStore('$dir/finanza_backup_config.json'),
+    backupFolder: SafBackupFolder(),
+  ));
 }
 
 Future<TransactionService> _openService() async =>
@@ -53,25 +60,62 @@ Future<TransactionService> _openService() async =>
 
 /// Splash polos selama database dibuka (tanpa durasi buatan), lalu Beranda.
 class FinanzaBoot extends StatefulWidget {
-  const FinanzaBoot({super.key, required this.store, this.open = _openService});
+  const FinanzaBoot({
+    super.key,
+    required this.store,
+    this.open = _openService,
+    this.backupConfig,
+    this.backupFolder,
+  });
   final ThemeStore store;
   final Future<TransactionService> Function() open;
+
+  /// Backup otomatis aktif hanya jika keduanya diberikan.
+  final BackupConfigStore? backupConfig;
+  final BackupFolder? backupFolder;
 
   @override
   State<FinanzaBoot> createState() => _FinanzaBootState();
 }
 
+class _Ready {
+  const _Ready(this.service, this.autoBackup);
+  final TransactionService service;
+  final AutoBackup? autoBackup;
+}
+
 class _FinanzaBootState extends State<FinanzaBoot> {
-  late final Future<TransactionService> _service = widget.open();
+  late final Future<_Ready> _ready = _boot();
+  AutoBackup? _autoBackup;
+
+  /// Backup otomatis dibuat HANYA setelah database selesai dibuka.
+  Future<_Ready> _boot() async {
+    final service = await widget.open();
+    final cfg = widget.backupConfig;
+    final folder = widget.backupFolder;
+    if (cfg != null && folder != null) {
+      _autoBackup = AutoBackup(service: service, config: cfg, folder: folder);
+    }
+    return _Ready(service, _autoBackup);
+  }
+
+  @override
+  void dispose() {
+    _autoBackup?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<TransactionService>(
-      future: _service,
+    return FutureBuilder<_Ready>(
+      future: _ready,
       builder: (context, snap) {
-        final service = snap.data;
-        if (service != null) {
-          return FinanzaApp(service: service, themeStore: widget.store);
+        final ready = snap.data;
+        if (ready != null) {
+          return FinanzaApp(
+              service: ready.service,
+              themeStore: widget.store,
+              autoBackup: ready.autoBackup);
         }
         return _themed(
             snap.hasError ? const _StartupError() : const SplashScreen());
@@ -102,9 +146,15 @@ Widget _themed(Widget home) => ValueListenableBuilder<ThemeMode>(
     );
 
 class FinanzaApp extends StatelessWidget {
-  const FinanzaApp({super.key, required this.service, this.themeStore});
+  const FinanzaApp({
+    super.key,
+    required this.service,
+    this.themeStore,
+    this.autoBackup,
+  });
   final TransactionService service;
   final ThemeStore? themeStore;
+  final AutoBackup? autoBackup;
 
   @override
   Widget build(BuildContext context) {
@@ -116,16 +166,26 @@ class FinanzaApp extends StatelessWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: mode,
-        home: MainShell(service: service, themeStore: themeStore),
+        home: MainShell(
+          service: service,
+          themeStore: themeStore,
+          autoBackup: autoBackup,
+        ),
       ),
     );
   }
 }
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key, required this.service, this.themeStore});
+  const MainShell({
+    super.key,
+    required this.service,
+    this.themeStore,
+    this.autoBackup,
+  });
   final TransactionService service;
   final ThemeStore? themeStore;
+  final AutoBackup? autoBackup;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -133,6 +193,68 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  String? _shownBackupError;
+
+  @override
+  void initState() {
+    super.initState();
+    final b = widget.autoBackup;
+    if (b != null) {
+      b.addListener(_onBackupChanged);
+      if (b.needsSetupPrompt) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _askSetup());
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.autoBackup?.removeListener(_onBackupChanged);
+    super.dispose();
+  }
+
+  void _say(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  /// Kegagalan backup otomatis ditampilkan jelas (transaksi tetap tersimpan).
+  void _onBackupChanged() {
+    final e = widget.autoBackup?.lastError;
+    if (e == null) {
+      _shownBackupError = null;
+    } else if (e != _shownBackupError) {
+      _shownBackupError = e;
+      if (mounted) _say(e);
+    }
+  }
+
+  /// Penggunaan pertama: tawarkan pemilihan folder (izin hanya diminta sekali).
+  Future<void> _askSetup() async {
+    final b = widget.autoBackup;
+    if (b == null || !mounted || !b.needsSetupPrompt) return;
+    b.markPrompted();
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Aktifkan Backup Otomatis?'),
+        content: const Text(autoBackupExplanation),
+        actions: [
+          TextButton(
+            key: const Key('setup-later'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Nanti'),
+          ),
+          TextButton(
+            key: const Key('setup-choose'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Pilih Folder'),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    final r = await b.chooseFolder();
+    if (mounted) _say(chooseFolderMessage(r));
+  }
 
   void _setTheme(ThemeMode m) {
     themeMode.value = m;
@@ -146,7 +268,11 @@ class _MainShellState extends State<MainShell> {
           service: widget.service, onSeeAll: () => setState(() => _index = 1)),
       TransactionsScreen(service: widget.service),
       SettingsScreen(
-          mode: themeMode, onChanged: _setTheme, service: widget.service),
+        mode: themeMode,
+        onChanged: _setTheme,
+        service: widget.service,
+        autoBackup: widget.autoBackup,
+      ),
     ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: _index, children: pages)),
