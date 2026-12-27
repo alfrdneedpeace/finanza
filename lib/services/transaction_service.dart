@@ -81,6 +81,22 @@ class TransactionService extends ChangeNotifier {
     }).then((_) => notifyListeners());
   }
 
+  /// Restore: mengganti SELURUH transaksi dengan [txs] (ID dipertahankan) dalam
+  /// satu transaksi database. Gagal di tengah jalan -> semua dibatalkan dan
+  /// data lama utuh. Saldo hasil restore tidak boleh negatif.
+  Future<void> replaceAll(List<Tx> txs) {
+    return _db.transaction((t) async {
+      final total = txs.fold<int>(0, (s, x) => s + x.signedAmount);
+      if (total < 0) throw InsufficientBalanceException();
+      await t.delete('transactions');
+      final batch = t.batch();
+      for (final x in txs) {
+        batch.insert('transactions', {'id': x.id, ...x.toMap()});
+      }
+      await batch.commit(noResult: true);
+    }).then((_) => notifyListeners());
+  }
+
   Future<Tx?> get(int id) => _find(_db, id);
 
   /// Terbaru di atas; tanggal sama -> yang paling baru ditambahkan dulu.

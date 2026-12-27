@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import '../services/auto_backup.dart';
 import '../services/backup_service.dart';
 import '../services/format.dart';
+import '../services/restore_service.dart';
 import '../services/file_saver.dart';
 import '../services/transaction_service.dart';
 import '../theme/app_theme.dart';
@@ -20,6 +21,7 @@ class SettingsScreen extends StatelessWidget {
     this.service,
     this.saveBackup = saveWithPicker,
     this.autoBackup,
+    this.pickRestoreFile = pickBackupBytes,
   });
   final ValueListenable<ThemeMode> mode;
   final ValueChanged<ThemeMode> onChanged;
@@ -28,6 +30,7 @@ class SettingsScreen extends StatelessWidget {
   final TransactionService? service;
   final BackupSaver saveBackup;
   final AutoBackup? autoBackup;
+  final RestorePicker pickRestoreFile;
 
   static const _options = [
     (ThemeMode.light, 'Light Mode', Icons.light_mode_outlined),
@@ -97,6 +100,16 @@ class SettingsScreen extends StatelessWidget {
                       onTap: () => _backup(context),
                     ),
                   ),
+                  _inkTile(
+                    ListTile(
+                      key: const Key('restore-tile'),
+                      leading: const Icon(Icons.restore),
+                      title: const Text('Restore Manual'),
+                      subtitle: const Text('Pulihkan transaksi dari file backup JSON'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _restore(context),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -159,6 +172,61 @@ class SettingsScreen extends StatelessWidget {
     if (go != true) return;
     final r = await autoBackup!.chooseFolder();
     messenger.showSnackBar(SnackBar(content: Text(chooseFolderMessage(r))));
+  }
+
+  /// Restore manual: validasi penuh -> ringkasan + konfirmasi -> ganti data
+  /// secara atomik. File tidak valid / batal / gagal tidak mengubah database.
+  Future<void> _restore(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String m) => messenger.showSnackBar(SnackBar(content: Text(m)));
+    final BackupData data;
+    try {
+      final bytes = await pickRestoreFile();
+      if (bytes == null) return; // dibatalkan
+      data = parseBackup(utf8.decode(bytes));
+    } on BackupFormatException catch (e) {
+      say('File backup tidak valid: ${e.message}');
+      return;
+    } on FormatException {
+      say('File backup tidak valid: isi file bukan teks yang benar.');
+      return;
+    } catch (_) {
+      say('File tidak dapat dibaca. Coba lagi.');
+      return;
+    }
+    if (!context.mounted) return;
+    final n = data.transactions.length;
+    final t = data.exportedAt;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Restore Data?'),
+        content: Text('Backup tanggal ${tanggalPendek(t)}, ${_hm(t)}\n'
+            'Jumlah transaksi: $n\n\n'
+            'Restore akan MENGGANTI seluruh data transaksi saat ini. '
+            'Tindakan ini tidak dapat dibatalkan.'),
+        actions: [
+          TextButton(
+            key: const Key('cancel-restore'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            key: const Key('confirm-restore'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Restore',
+                style: TextStyle(color: AppTheme.expense)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await service!.replaceAll(data.transactions);
+      say('Restore berhasil: $n transaksi dipulihkan.');
+    } catch (_) {
+      say('Restore gagal. Data lama tidak berubah.');
+    }
   }
 
   /// Backup hanya MEMBACA database. Dibatalkan = tanpa notifikasi.

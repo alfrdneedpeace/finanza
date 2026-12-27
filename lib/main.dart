@@ -9,6 +9,8 @@ import 'screens/splash_screen.dart';
 import 'screens/transactions_screen.dart';
 import 'services/auto_backup.dart';
 import 'services/backup_folder.dart';
+import 'services/file_saver.dart';
+import 'services/restore_service.dart';
 import 'services/transaction_service.dart';
 import 'theme/app_theme.dart';
 
@@ -151,10 +153,12 @@ class FinanzaApp extends StatelessWidget {
     required this.service,
     this.themeStore,
     this.autoBackup,
+    this.pickRestore,
   });
   final TransactionService service;
   final ThemeStore? themeStore;
   final AutoBackup? autoBackup;
+  final RestorePicker? pickRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +174,7 @@ class FinanzaApp extends StatelessWidget {
           service: service,
           themeStore: themeStore,
           autoBackup: autoBackup,
+          pickRestore: pickRestore,
         ),
       ),
     );
@@ -182,10 +187,12 @@ class MainShell extends StatefulWidget {
     required this.service,
     this.themeStore,
     this.autoBackup,
+    this.pickRestore,
   });
   final TransactionService service;
   final ThemeStore? themeStore;
   final AutoBackup? autoBackup;
+  final RestorePicker? pickRestore;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -272,6 +279,7 @@ class _MainShellState extends State<MainShell> {
         onChanged: _setTheme,
         service: widget.service,
         autoBackup: widget.autoBackup,
+        pickRestoreFile: widget.pickRestore ?? pickBackupBytes,
       ),
     ];
     return Scaffold(

@@ -199,4 +199,15 @@ class MemoryService extends FakeService {
     txs.removeAt(i);
     notifyListeners();
   }
+
+  @override
+  Future<void> replaceAll(List<Tx> list) async {
+    final total = list.fold<int>(0, (a, x) => a + x.signedAmount);
+    if (total < 0) throw InsufficientBalanceException();
+    txs
+      ..clear()
+      ..addAll(list);
+    _id = list.fold<int>(_id, (m, x) => x.id! > m ? x.id! : m);
+    notifyListeners();
+  }
 }
